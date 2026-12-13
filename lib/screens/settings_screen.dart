@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -178,10 +179,12 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  _SectionHeader(title: s.settingsOfflineHeader),
-                  const SizedBox(height: 8),
-                  _OfflineAccessCard(mediaCache: mediaCache, strings: s),
+                  if (!kIsWeb) ...[
+                    const SizedBox(height: 24),
+                    _SectionHeader(title: s.settingsOfflineHeader),
+                    const SizedBox(height: 8),
+                    _OfflineAccessCard(mediaCache: mediaCache, strings: s),
+                  ],
                   const SizedBox(height: 24),
                   _SectionHeader(title: s.settingsThemeHeader),
                   const SizedBox(height: 8),

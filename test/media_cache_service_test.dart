@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:driving_exam/models/question.dart';
 import 'package:driving_exam/services/media_cache_service.dart';
 import 'package:driving_exam/services/media_store.dart';
 import 'package:driving_exam/services/media_store_io.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Question _makeMediaQuestion({
@@ -200,4 +200,40 @@ void main() {
     expect(reloadedCache.cachedMediaCount, 5);
     expect(reloadedCache.isFullyCached, isTrue);
   });
+
+  test(
+    'MediaCacheService.production defaults enableBackgroundSync to !kIsWeb and on-demand mode downloads only opened assets',
+    () async {
+      final prodCache = MediaCacheService.production(
+        store: InMemoryMediaStore(),
+      );
+      addTearDown(prodCache.dispose);
+      expect(prodCache.enableBackgroundSync, !kIsWeb);
+
+      final fetched = <String>[];
+      final onDemandCache = MediaCacheService(
+        store: InMemoryMediaStore(),
+        enableBackgroundSync: false,
+        fetcher: (uri) async {
+          fetched.add(uri.path);
+          return Uint8List.fromList(<int>[1, 2, 3, 4]);
+        },
+      );
+      addTearDown(onDemandCache.dispose);
+
+      await onDemandCache.initializeWithQuestions([
+        _makeMediaQuestion(id: 'q1', images: ['images/img1.png']),
+        _makeMediaQuestion(id: 'q2', videos: ['videos/v1.mp4']),
+      ]);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(fetched, isEmpty);
+
+      final bytes = await onDemandCache.getOrDownloadImageBytes(
+        'assets/images/img1.png',
+      );
+      expect(bytes, isNotNull);
+      expect(fetched.length, 1);
+      expect(fetched.single, endsWith('/assets/images/img1.png'));
+    },
+  );
 }

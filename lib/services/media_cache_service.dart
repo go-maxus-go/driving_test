@@ -34,12 +34,12 @@ class MediaCacheService extends ChangeNotifier {
   factory MediaCacheService.production({
     MediaStore? store,
     http.Client? httpClient,
-    bool enableBackgroundSync = true,
+    bool? enableBackgroundSync,
   }) {
     final client = httpClient ?? http.Client();
     return MediaCacheService(
       store: store ?? createPlatformMediaStore(),
-      enableBackgroundSync: enableBackgroundSync,
+      enableBackgroundSync: enableBackgroundSync ?? !kIsWeb,
       fetcher: (uri) async {
         final response = await client.get(uri);
         if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
@@ -229,6 +229,7 @@ class MediaCacheService extends ChangeNotifier {
   }
 
   void prefetchQuestionMedia(Question question, {bool highPriority = true}) {
+    if (kIsWeb && !highPriority) return;
     final vid = question.videoAssetPath;
     if (vid != null && vid.isNotEmpty) {
       unawaited(ensureAvailable(vid, highPriority: highPriority));
