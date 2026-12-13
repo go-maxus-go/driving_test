@@ -33,22 +33,34 @@ android {
 
     val keystoreProperties = Properties()
     val keystorePropertiesFile = rootProject.file("key.properties")
-    val hasReleaseKeystore = keystorePropertiesFile.exists()
-    if (hasReleaseKeystore) {
+    if (keystorePropertiesFile.exists()) {
         FileInputStream(keystorePropertiesFile).use {
             keystoreProperties.load(it)
         }
     }
 
+    val releaseStoreFile = System.getenv("ANDROID_KEYSTORE_FILE")
+        ?: keystoreProperties.getProperty("storeFile")
+    val releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        ?: keystoreProperties.getProperty("storePassword")
+    val releaseKeyAlias = (System.getenv("ANDROID_KEY_ALIAS")
+        ?: keystoreProperties.getProperty("keyAlias"))?.trim()
+    val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        ?: keystoreProperties.getProperty("keyPassword")
+
+    val hasReleaseKeystore = !releaseStoreFile.isNullOrBlank() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank() &&
+        file(releaseStoreFile).exists()
+
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
-                keystoreProperties.getProperty("storeFile")?.let {
-                    storeFile = file(it)
-                }
-                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
             }
         }
     }

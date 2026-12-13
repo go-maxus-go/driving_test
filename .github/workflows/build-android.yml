@@ -43,7 +43,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Configure Android release signing (if secrets are provided)
+      - name: Configure and verify Android release signing (if secrets are provided)
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -51,15 +51,25 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
-            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \
-              "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
-            echo "Configured release signing from GitHub Secrets."
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/upload-keystore.jks
+            CLEAN_ALIAS="$(printf '%s' "$KEY_ALIAS" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            echo "ANDROID_KEYSTORE_FILE=upload-keystore.jks" >> "$GITHUB_ENV"
+            # Fail fast if keystore password or alias does not match
+            if ! keytool -list -keystore android/app/upload-keystore.jks -storepass:env KEYSTORE_PASSWORD -alias "$CLEAN_ALIAS" > /dev/null 2>&1; then
+              echo "::error::Keystore verification failed! Checking available aliases in keystore..."
+              keytool -list -keystore android/app/upload-keystore.jks -storepass:env KEYSTORE_PASSWORD | grep -E 'Alias name:|Keystore type:|Your keystore contains' || true
+              exit 1
+            fi
+            echo "Verified release keystore and alias."
           else
             echo "::warning::Release signing secrets not set — falling back to ephemeral debug key. Set ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD for in-place APK updates."
           fi
 
       - name: Build release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build apk --release
 
       - name: Prepare APK artifact
