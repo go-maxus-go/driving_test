@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 
 import '../l10n/app_language.dart';
 import '../models/question.dart';
+import '../services/browser_fullscreen.dart';
 import '../services/media_cache_service.dart';
 import '../theme/app_theme.dart';
 import 'cached_asset_image.dart';
@@ -339,16 +340,26 @@ class _QuestionMediaStageState extends State<QuestionMediaStage> {
   void _openFullscreenVideo(BuildContext context) {
     final cache = _resolveCache(context);
     final img = widget.question.primaryImageAsset;
+    BuildContext? dialogCtx;
+    final fullscreenSession = BrowserFullscreenSession.enter(
+      onExitedByBrowser: () {
+        final ctx = dialogCtx;
+        if (ctx != null && ctx.mounted) {
+          Navigator.of(ctx).pop();
+        }
+      },
+    );
     showDialog<void>(
       context: context,
       useSafeArea: false,
       barrierColor: Colors.black,
-      builder: (ctx) => AnnotatedRegion<SystemUiOverlayStyle>(
-        key: const Key('fullscreen_video_overlay_region'),
-        value: _kFullscreenBlackOverlayStyle,
-        child: Dialog.fullscreen(
-          backgroundColor: Colors.black,
-          child: SafeArea(
+      builder: (ctx) {
+        dialogCtx = ctx;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          key: const Key('fullscreen_video_overlay_region'),
+          value: _kFullscreenBlackOverlayStyle,
+          child: Dialog.fullscreen(
+            backgroundColor: Colors.black,
             child: ValueListenableBuilder<int>(
               valueListenable: _stageRevision,
               builder: (context, _, _) {
@@ -395,25 +406,35 @@ class _QuestionMediaStageState extends State<QuestionMediaStage> {
                         ),
                       ),
                     ),
-                    Positioned(
-                      top: 16,
-                      left: 16,
-                      child: _SubtleFullscreenIconButton(
-                        buttonKey: const Key('replay_fullscreen_video_btn'),
-                        icon: Icons.replay_rounded,
-                        tooltip: widget.strings.replayVideo,
-                        onPressed: !_videoLoading && _canReplay
-                            ? _replayClip
-                            : null,
-                      ),
-                    ),
-                    Positioned(
-                      top: 16,
-                      right: 16,
-                      child: _SubtleFullscreenIconButton(
-                        buttonKey: const Key('close_fullscreen_video_btn'),
-                        icon: Icons.close_rounded,
-                        onPressed: () => Navigator.of(ctx).pop(),
+                    SafeArea(
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            top: 16,
+                            left: 16,
+                            child: _SubtleFullscreenIconButton(
+                              buttonKey: const Key(
+                                'replay_fullscreen_video_btn',
+                              ),
+                              icon: Icons.replay_rounded,
+                              tooltip: widget.strings.replayVideo,
+                              onPressed: !_videoLoading && _canReplay
+                                  ? _replayClip
+                                  : null,
+                            ),
+                          ),
+                          Positioned(
+                            top: 16,
+                            right: 16,
+                            child: _SubtleFullscreenIconButton(
+                              buttonKey: const Key(
+                                'close_fullscreen_video_btn',
+                              ),
+                              icon: Icons.close_rounded,
+                              onPressed: () => Navigator.of(ctx).pop(),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -421,9 +442,9 @@ class _QuestionMediaStageState extends State<QuestionMediaStage> {
               },
             ),
           ),
-        ),
-      ),
-    );
+        );
+      },
+    ).whenComplete(fullscreenSession.exit);
   }
 
   @override
@@ -764,91 +785,105 @@ void showImageZoomLightbox(
   MediaCacheService? mediaCache,
 }) {
   final effectiveCache = mediaCache ?? MediaCacheScope.maybeOf(context);
+  BuildContext? dialogCtx;
+  final fullscreenSession = BrowserFullscreenSession.enter(
+    onExitedByBrowser: () {
+      final ctx = dialogCtx;
+      if (ctx != null && ctx.mounted) {
+        Navigator.of(ctx).pop();
+      }
+    },
+  );
   showDialog<void>(
     context: context,
     useSafeArea: false,
     barrierColor: Colors.black,
     builder: (ctx) {
+      dialogCtx = ctx;
       final transformCtrl = TransformationController();
       return AnnotatedRegion<SystemUiOverlayStyle>(
         key: const Key('fullscreen_image_overlay_region'),
         value: _kFullscreenBlackOverlayStyle,
         child: Dialog.fullscreen(
           backgroundColor: Colors.black,
-          child: SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final viewportSize = Size(
-                  constraints.maxWidth,
-                  constraints.maxHeight,
-                );
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    GestureDetector(
-                      key: const Key('lightbox_double_tap_area'),
-                      onDoubleTap: () {
-                        final currentScale = transformCtrl.value
-                            .getMaxScaleOnAxis();
-                        if (currentScale < 2.45) {
-                          transformCtrl.value = computeCenterZoomMatrix(
-                            currentMatrix: transformCtrl.value,
-                            viewportSize: viewportSize,
-                            scale: 2.5,
-                          );
-                        } else {
-                          transformCtrl.value = Matrix4.identity();
-                        }
-                      },
-                      child: InteractiveViewer(
-                        transformationController: transformCtrl,
-                        minScale: 0.8,
-                        maxScale: 5.0,
-                        child: SizedBox(
-                          width: viewportSize.width,
-                          height: viewportSize.height,
-                          child: Center(
-                            child: Container(
-                              key: const Key('lightbox_image_surface'),
-                              constraints: const BoxConstraints(
-                                minWidth: 120,
-                                minHeight: 120,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final viewportSize = Size(
+                constraints.maxWidth,
+                constraints.maxHeight,
+              );
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  GestureDetector(
+                    key: const Key('lightbox_double_tap_area'),
+                    onDoubleTap: () {
+                      final currentScale = transformCtrl.value
+                          .getMaxScaleOnAxis();
+                      if (currentScale < 2.45) {
+                        transformCtrl.value = computeCenterZoomMatrix(
+                          currentMatrix: transformCtrl.value,
+                          viewportSize: viewportSize,
+                          scale: 2.5,
+                        );
+                      } else {
+                        transformCtrl.value = Matrix4.identity();
+                      }
+                    },
+                    child: InteractiveViewer(
+                      transformationController: transformCtrl,
+                      minScale: 0.8,
+                      maxScale: 5.0,
+                      child: SizedBox(
+                        width: viewportSize.width,
+                        height: viewportSize.height,
+                        child: Center(
+                          child: Container(
+                            key: const Key('lightbox_image_surface'),
+                            constraints: const BoxConstraints(
+                              minWidth: 120,
+                              minHeight: 120,
+                            ),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.zero,
+                            ),
+                            child: CachedAssetImage(
+                              assetPath: imageAssetPath,
+                              mediaCache: effectiveCache,
+                              fit: BoxFit.contain,
+                              loadingKey: const Key(
+                                'lightbox_loading_indicator',
                               ),
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.zero,
-                              ),
-                              child: CachedAssetImage(
-                                assetPath: imageAssetPath,
-                                mediaCache: effectiveCache,
-                                fit: BoxFit.contain,
-                                loadingKey: const Key(
-                                  'lightbox_loading_indicator',
-                                ),
-                                fallbackIcon: Icons.broken_image_outlined,
-                                fallbackIconSize: 48,
-                              ),
+                              fallbackIcon: Icons.broken_image_outlined,
+                              fallbackIconSize: 48,
                             ),
                           ),
                         ),
                       ),
                     ),
-                    Positioned(
-                      top: 16,
-                      right: 16,
-                      child: _SubtleFullscreenIconButton(
-                        buttonKey: const Key('close_lightbox_btn'),
-                        icon: Icons.close_rounded,
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
+                  ),
+                  SafeArea(
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          top: 16,
+                          right: 16,
+                          child: _SubtleFullscreenIconButton(
+                            buttonKey: const Key('close_lightbox_btn'),
+                            icon: Icons.close_rounded,
+                            onPressed: () => Navigator.of(ctx).pop(),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                );
-              },
-            ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       );
     },
-  );
+  ).whenComplete(fullscreenSession.exit);
 }
