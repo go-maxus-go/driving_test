@@ -110,7 +110,7 @@ void main() {
   );
 
   testWidgets(
-    'FirstLaunchLanguageDialog prompts on first launch with English default and German optional',
+    'FirstLaunchLanguageDialog prompts on first launch with clean English and Deutsch options',
     (WidgetTester tester) async {
       final controller = AppController(
         catalog: _buildMinimalRepo(),
@@ -124,13 +124,22 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Dialog opens automatically
+      // Dialog opens automatically with clean language labels only
       expect(find.byType(FirstLaunchLanguageDialog), findsOneWidget);
       expect(find.text('Choose your study language'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('Deutsch'), findsOneWidget);
+      expect(find.textContaining('Default'), findsNothing);
+      expect(find.textContaining('default'), findsNothing);
+      expect(find.textContaining('Optional'), findsNothing);
+      expect(find.textContaining('optional'), findsNothing);
 
-      // Select German
+      // Select German and verify German copy also avoids Default/Optional wording
       await tester.tap(find.byKey(const Key('first_launch_lang_de')));
       await tester.pump();
+      expect(find.textContaining('Standard'), findsNothing);
+      expect(find.textContaining('Optional'), findsNothing);
+      expect(find.textContaining('optional'), findsNothing);
 
       // Tap Continue
       await tester.tap(find.byKey(const Key('first_launch_continue_btn')));

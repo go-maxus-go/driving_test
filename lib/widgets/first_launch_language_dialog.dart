@@ -90,7 +90,6 @@ class _FirstLaunchLanguageDialogState extends State<FirstLaunchLanguageDialog> {
                 _LanguageOptionTile(
                   key: const Key('first_launch_lang_en'),
                   title: 'English',
-                  subtitle: s.welcomeLanguageEnglish,
                   flagEmoji: '🇬🇧',
                   isSelected: _selected == AppLanguage.en,
                   onTap: () => setState(() => _selected = AppLanguage.en),
@@ -99,7 +98,6 @@ class _FirstLaunchLanguageDialogState extends State<FirstLaunchLanguageDialog> {
                 _LanguageOptionTile(
                   key: const Key('first_launch_lang_de'),
                   title: 'Deutsch',
-                  subtitle: s.welcomeLanguageGerman,
                   flagEmoji: '🇩🇪',
                   isSelected: _selected == AppLanguage.de,
                   onTap: () => setState(() => _selected = AppLanguage.de),
@@ -130,14 +128,12 @@ class _LanguageOptionTile extends StatelessWidget {
   const _LanguageOptionTile({
     super.key,
     required this.title,
-    required this.subtitle,
     required this.flagEmoji,
     required this.isSelected,
     required this.onTap,
   });
 
   final String title;
-  final String subtitle;
   final String flagEmoji;
   final bool isSelected;
   final VoidCallback onTap;
@@ -168,24 +164,12 @@ class _LanguageOptionTile extends StatelessWidget {
               Text(flagEmoji, style: const TextStyle(fontSize: 26)),
               const SizedBox(width: 14),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               Icon(

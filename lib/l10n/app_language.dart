@@ -44,12 +44,8 @@ class AppStrings {
   String get welcomeLanguageTitle =>
       isDe ? 'Lernsprache wählen' : 'Choose your study language';
   String get welcomeLanguageSubtitle => isDe
-      ? 'Englisch ist voreingestellt. Deutsch ist optional. Du kannst dies jederzeit in den Einstellungen ändern.'
-      : 'English is selected by default. German is optional. You can change this anytime in Settings.';
-  String get welcomeLanguageEnglish =>
-      isDe ? 'Englisch (Standard)' : 'English (Default)';
-  String get welcomeLanguageGerman =>
-      isDe ? 'Deutsch (Optional)' : 'Deutsch (Optional)';
+      ? 'Du kannst dies jederzeit in den Einstellungen ändern.'
+      : 'You can change this anytime in Settings.';
   String get welcomeContinue => isDe ? 'Weiter' : 'Continue';
 
   // Main Menu / Practice Screen
