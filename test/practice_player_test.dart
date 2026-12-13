@@ -296,4 +296,112 @@ void main() {
       expect(find.textContaining('Cockpit'), findsNothing);
     },
   );
+
+  testWidgets(
+    'PracticePlayer renders question number, image, question, optional answer prefix, and answers in strict vertical order',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final qWithPrefix = Question.fromJson({
+        'theme_number': 'Theme 1.2.',
+        'theme_name': 'Behaviour In Traffic',
+        'chapter_number': '1.2.06 Chapter',
+        'chapter_name': 'Passing',
+        'question_id': '1.2.06-002-B',
+        'question_number': '1.2.06-002-B',
+        'points': '4 Points',
+        'licenses': ['Basic material'],
+        'question_text': 'What must you heed in this situation?',
+        'answer_prefix': 'You may',
+        'options': [
+          {'letter': 'A.', 'text': '- pass at walking speed'},
+          {'letter': 'B.', 'text': '- overtake without slowing down'},
+        ],
+        'correct_answers': [
+          {'letter': 'A.', 'text': '- pass at walking speed'},
+        ],
+        'comment': '',
+        'local_image_paths': ['images/1_2_06-002-B.png'],
+        'local_video_paths': <String>[],
+      });
+
+      final qWithoutPrefix = Question.fromJson({
+        'theme_number': 'Theme 1.1.',
+        'theme_name': 'Danger Teaching',
+        'chapter_number': '1.1.01 Chapter',
+        'chapter_name': 'Basic Forms',
+        'question_id': '1.1.01-001',
+        'question_number': '1.1.01-001',
+        'points': '4 Points',
+        'licenses': ['Basic material'],
+        'question_text': 'What should you understand by defensive driving?',
+        'answer_prefix': '',
+        'options': [
+          {'letter': 'A.', 'text': 'Not insisting on your rights'},
+          {'letter': 'B.', 'text': 'Stopping at every crossroads'},
+        ],
+        'correct_answers': [
+          {'letter': 'A.', 'text': 'Not insisting on your rights'},
+        ],
+        'comment': '',
+        'local_image_paths': <String>[],
+        'local_video_paths': <String>[],
+      });
+
+      final controller = AppController(
+        catalog: CatalogRepository.fromQuestions(
+          englishQuestions: [qWithPrefix, qWithoutPrefix],
+        ),
+        storage: InMemoryProgressStorage(),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: PracticePlayerScreen(
+            controller: controller,
+            enableNativeVideo: false,
+            random: _ReversingRandom(),
+            request: const PracticeLaunchRequest(
+              title: 'Practice',
+              questionIds: ['1.2.06-002-B', '1.1.01-001'],
+            ),
+          ),
+        ),
+      );
+
+      final metaY = tester
+          .getTopLeft(find.byKey(const Key('question_header_meta')))
+          .dy;
+      final mediaY = tester
+          .getTopLeft(find.byKey(const Key('question_image_surface')))
+          .dy;
+      final questionY = tester
+          .getTopLeft(find.byKey(const Key('question_text')))
+          .dy;
+      final prefixY = tester
+          .getTopLeft(find.byKey(const Key('question_answer_prefix')))
+          .dy;
+      final firstOptionY = [
+        tester.getTopLeft(find.byKey(const Key('option_card_A'))).dy,
+        tester.getTopLeft(find.byKey(const Key('option_card_B'))).dy,
+      ].reduce((a, b) => a < b ? a : b);
+
+      expect(find.text('1.2.06-002-B • Behaviour In Traffic'), findsOneWidget);
+      expect(find.text('You may'), findsOneWidget);
+      expect(metaY, lessThan(mediaY));
+      expect(mediaY, lessThan(questionY));
+      expect(questionY, lessThan(prefixY));
+      expect(prefixY, lessThan(firstOptionY));
+
+      // Skip to question with empty answer_prefix -> prefix widget is omitted
+      await tester.tap(find.byKey(const Key('skip_question_btn')));
+      await tester.pump();
+
+      expect(find.byKey(const Key('question_answer_prefix')), findsNothing);
+      expect(find.text('You may'), findsNothing);
+    },
+  );
 }

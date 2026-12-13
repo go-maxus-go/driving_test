@@ -388,6 +388,19 @@ class _ExamVerdictScreenState extends State<ExamVerdictScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Divider(height: 16),
+                  if (q.hasAnswerPrefix) ...[
+                    Text(
+                      q.answerPrefix,
+                      key: Key('verdict_answer_prefix_$questionId'),
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        height: 1.35,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   if (q.inputKind == QuestionInputKind.multipleChoice)
                     for (var i = 0; i < q.options.length; i++) ...[
                       if (i > 0) const SizedBox(height: 8),

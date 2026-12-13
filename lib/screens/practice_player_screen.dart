@@ -323,9 +323,21 @@ class _PracticePlayerScreenState extends State<PracticePlayerScreen> {
             enableNativeVideo: widget.enableNativeVideo,
           );
 
+          final questionMetaHeader = Text(
+            '${q.questionNumber} • ${q.themeName}',
+            key: const Key('question_header_meta'),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurfaceVariant,
+            ),
+          );
+
           final questionAndAnswersColumn = _buildQuestionAndAnswersColumn(
             context,
             q,
+            includeMetaHeader: !hasDedicatedMediaPane,
+            metaHeaderWidget: questionMetaHeader,
             includeMediaInline: !hasDedicatedMediaPane,
             mediaWidget: mediaWidget,
           );
@@ -385,16 +397,25 @@ class _PracticePlayerScreenState extends State<PracticePlayerScreen> {
                   ),
                   child: hasDedicatedMediaPane
                       ? Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(flex: 11, child: mediaWidget),
-                              const SizedBox(width: 24),
+                              questionMetaHeader,
+                              const SizedBox(height: 12),
                               Expanded(
-                                flex: 13,
-                                child: SingleChildScrollView(
-                                  child: questionAndAnswersColumn,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(flex: 11, child: mediaWidget),
+                                    const SizedBox(width: 24),
+                                    Expanded(
+                                      flex: 13,
+                                      child: SingleChildScrollView(
+                                        child: questionAndAnswersColumn,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -527,6 +548,8 @@ class _PracticePlayerScreenState extends State<PracticePlayerScreen> {
   Widget _buildQuestionAndAnswersColumn(
     BuildContext context,
     Question q, {
+    required bool includeMetaHeader,
+    required Widget metaHeaderWidget,
     required bool includeMediaInline,
     required Widget mediaWidget,
   }) {
@@ -535,34 +558,43 @@ class _PracticePlayerScreenState extends State<PracticePlayerScreen> {
     final semantic = SemanticColors.of(context);
     final eval = _evaluation;
     final displayedOptions = _displayedOptionsFor(q, _currentIndex);
+    final hasInlineMedia =
+        includeMediaInline &&
+        (q.mediaKind == QuestionMediaKind.staticImage ||
+            q.mediaKind == QuestionMediaKind.video);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (includeMediaInline &&
-            (q.mediaKind == QuestionMediaKind.staticImage ||
-                q.mediaKind == QuestionMediaKind.video)) ...[
-          mediaWidget,
-          const SizedBox(height: 14),
+        if (includeMetaHeader) ...[
+          metaHeaderWidget,
+          SizedBox(height: hasInlineMedia ? 10 : 8),
         ],
-        Text(
-          '${q.questionId} • ${q.themeName}',
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 8),
+        if (hasInlineMedia) ...[mediaWidget, const SizedBox(height: 14)],
         Text(
           q.questionText,
+          key: const Key('question_text'),
           style: TextStyle(
             fontSize: q.mediaKind == QuestionMediaKind.none ? 20 : 18,
             height: 1.35,
             fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(height: 16),
+        if (q.hasAnswerPrefix) ...[
+          const SizedBox(height: 10),
+          Text(
+            q.answerPrefix,
+            key: const Key('question_answer_prefix'),
+            style: TextStyle(
+              fontSize: 15.5,
+              height: 1.35,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 12),
+        ] else
+          const SizedBox(height: 16),
         if (q.inputKind == QuestionInputKind.multipleChoice)
           for (var i = 0; i < displayedOptions.length; i++) ...[
             if (i > 0) const SizedBox(height: 10),

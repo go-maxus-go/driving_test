@@ -48,6 +48,7 @@ class Question {
     required this.points,
     required this.licenses,
     required this.questionText,
+    this.answerPrefix = '',
     required this.options,
     required this.correctOptionLetters,
     required this.correctNumericAnswer,
@@ -75,6 +76,7 @@ class Question {
   final int points;
   final List<String> licenses;
   final String questionText;
+  final String answerPrefix;
   final List<QuestionOption> options;
 
   /// Canonical set of correct option letters (`{"A", "B"}`) for MC items.
@@ -88,6 +90,9 @@ class Question {
   final String? videoAssetPath;
   final QuestionMediaKind mediaKind;
   final QuestionInputKind inputKind;
+
+  /// True when the question defines a non-empty lead-in line before answers.
+  bool get hasAnswerPrefix => answerPrefix.isNotEmpty;
 
   /// True for Grundstoff (`1.x`), false for Zusatzstoff Class B (`2.x`).
   bool get isBasicMaterial => themeCode.startsWith('1.');
@@ -247,6 +252,7 @@ class Question {
           .map((e) => e.toString())
           .toList(growable: false),
       questionText: (json['question_text'] as String? ?? '').trim(),
+      answerPrefix: (json['answer_prefix'] as String? ?? '').trim(),
       options: List.unmodifiable(options),
       correctOptionLetters: Set.unmodifiable(correctLetters),
       correctNumericAnswer: correctNumeric,

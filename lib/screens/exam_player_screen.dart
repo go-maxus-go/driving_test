@@ -500,13 +500,28 @@ class _ExamPlayerScreenState extends State<ExamPlayerScreen> {
                           const SizedBox(height: 14),
                         Text(
                           q.questionText,
+                          key: const Key('question_text'),
                           style: const TextStyle(
                             fontSize: 18.5,
                             height: 1.35,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        if (q.hasAnswerPrefix) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            q.answerPrefix,
+                            key: const Key('question_answer_prefix'),
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              height: 1.35,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ] else
+                          const SizedBox(height: 16),
                         if (q.inputKind == QuestionInputKind.multipleChoice)
                           for (var i = 0; i < displayedOptions.length; i++) ...[
                             if (i > 0) const SizedBox(height: 10),

@@ -39,6 +39,7 @@ CatalogRepository _buildExamTestRepo() {
         'points': i <= 2 ? '5 Points' : '3 Points',
         'licenses': ['Basic material'],
         'question_text': 'Exam Basic Question $i',
+        'answer_prefix': isFirstVideo ? 'The driver in front' : '',
         'options': [
           {'letter': 'A.', 'text': 'Safe action'},
           {'letter': 'B.', 'text': 'Risky action'},
@@ -69,6 +70,7 @@ CatalogRepository _buildExamTestRepo() {
         'points': '3 Points',
         'licenses': ['B'],
         'question_text': 'Exam Class B Question $i',
+        'answer_prefix': i == 10 ? 'You must' : '',
         'options': [
           {'letter': 'A.', 'text': 'Safe action'},
           {'letter': 'B.', 'text': 'Risky action'},
@@ -130,8 +132,9 @@ void main() {
         ),
       );
 
-      // Q1 is a video question -> Phase 1 hides question text & options!
+      // Q1 is a video question -> Phase 1 hides question text, answer prefix & options!
       expect(find.text('Exam Basic Question 1'), findsNothing);
+      expect(find.byKey(const Key('question_answer_prefix')), findsNothing);
       expect(find.text('Plays remaining: 5 of 5'), findsOneWidget);
 
       // Watch video again -> decrements remaining plays to 4 of 5
@@ -139,16 +142,32 @@ void main() {
       await tester.pump();
       expect(find.text('Plays remaining: 4 of 5'), findsOneWidget);
 
-      // Reveal question & answers -> locks video to freeze-frame and shows stem!
+      // Reveal question & answers -> locks video to freeze-frame and shows stem + answer prefix!
       await tester.tap(find.byKey(const Key('reveal_exam_video_question_btn')));
       await tester.pump();
       expect(find.text('Exam Basic Question 1'), findsOneWidget);
+      expect(find.byKey(const Key('question_answer_prefix')), findsOneWidget);
+      expect(find.text('The driver in front'), findsOneWidget);
       expect(find.byKey(const Key('freeze_frame_badge')), findsOneWidget);
       expect(find.text('Locked'), findsOneWidget);
+
+      // Verify media -> question -> answer prefix -> answers vertical order
+      final mediaY = tester
+          .getTopLeft(find.byKey(const Key('question_image_surface')))
+          .dy;
+      final questionY = tester
+          .getTopLeft(find.byKey(const Key('question_text')))
+          .dy;
+      final prefixY = tester
+          .getTopLeft(find.byKey(const Key('question_answer_prefix')))
+          .dy;
 
       // Verify options are shuffled ([B, A]) while displayed labels remain A., B.
       final yA = tester.getTopLeft(find.byKey(const Key('option_card_A'))).dy;
       final yB = tester.getTopLeft(find.byKey(const Key('option_card_B'))).dy;
+      expect(mediaY, lessThan(questionY));
+      expect(questionY, lessThan(prefixY));
+      expect(prefixY, lessThan(yB));
       expect(yB, lessThan(yA));
       expect(
         tester.widget<Text>(find.byKey(const Key('option_letter_B'))).data,
@@ -195,6 +214,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Mistakes Only (1)'), findsOneWidget);
+      expect(
+        find.byKey(const Key('verdict_answer_prefix_2.7.01-010')),
+        findsOneWidget,
+      );
+      expect(find.text('You must'), findsOneWidget);
       expect(find.text('Detailed explanation for 2.7.01-010'), findsOneWidget);
       expect(find.text('Exam Basic Question 2'), findsNothing);
 

@@ -62,6 +62,21 @@ void main() {
       expect(qEn.points, 4);
       expect(qDe.points, 4);
       expect(qDe.questionText, contains('defensivem Fahren'));
+      expect(qEn.answerPrefix, isEmpty);
+      expect(qEn.hasAnswerPrefix, isFalse);
+
+      final qPrefixEn = repository.questionById('1.1.01-004', AppLanguage.en)!;
+      final qPrefixDe = repository.questionById('1.1.01-004', AppLanguage.de)!;
+      expect(qPrefixEn.hasAnswerPrefix, isTrue);
+      expect(
+        qPrefixEn.answerPrefix,
+        'It is possible that I do not know enough about the special aspects',
+      );
+      expect(qPrefixDe.hasAnswerPrefix, isTrue);
+      expect(
+        qPrefixDe.answerPrefix,
+        'Ich weiß möglicherweise zu wenig über die Besonderheiten',
+      );
     });
 
     test('detects orthogonal mediaKind and inputKind including video+numeric and 3-sign items', () {
