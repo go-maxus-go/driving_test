@@ -141,11 +141,20 @@ void main() {
       expect(find.textContaining('Optional'), findsNothing);
       expect(find.textContaining('optional'), findsNothing);
 
+      // Simulate repeated controller/mediaCache notifications (e.g. background
+      // media downloads every ~1.2s) while the dialog is open: it must NOT
+      // stack duplicate dialogs or blink, and a single Continue tap dismisses it.
+      for (var i = 0; i < 5; i++) {
+        controller.mediaCache.notifyListeners();
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(FirstLaunchLanguageDialog), findsOneWidget);
+
       // Tap Continue
       await tester.tap(find.byKey(const Key('first_launch_continue_btn')));
       await tester.pumpAndSettle();
 
-      // Dialog closes and German is saved
+      // Dialog closes on a single tap and German is saved
       expect(find.byType(FirstLaunchLanguageDialog), findsNothing);
       expect(controller.language, AppLanguage.de);
       expect(controller.hasChosenLanguage, isTrue);

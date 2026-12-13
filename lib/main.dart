@@ -121,56 +121,76 @@ class DrivingExamApp extends StatelessWidget {
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
             themeMode: controller.themeMode,
-            home: Builder(
-              builder: (innerContext) {
-                if (promptFirstLaunchLanguage) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (innerContext.mounted) {
-                      FirstLaunchLanguageDialog.showIfNeeded(
-                        innerContext,
-                        controller,
-                      );
-                    }
-                  });
-                }
-
-                return AppShell(
-                  controller: controller,
-                  topicsBuilder:
-                      topicsBuilder ??
-                      (_) => TopicsScreen(
-                        controller: controller,
-                        onStartPractice: (req) =>
-                            (onOpenPractice ?? _defaultOpenPractice)(
-                              innerContext,
-                              req,
-                            ),
-                      ),
-                  progressBuilder:
-                      progressBuilder ??
-                      (_) => ProgressScreen(
-                        controller: controller,
-                        onStartPractice: (req) =>
-                            (onOpenPractice ?? _defaultOpenPractice)(
-                              innerContext,
-                              req,
-                            ),
-                        onStartExam: () =>
-                            (onOpenExam ?? _defaultOpenExam)(innerContext),
-                      ),
-                  onOpenPractice: (req) =>
-                      (onOpenPractice ?? _defaultOpenPractice)(
-                        innerContext,
-                        req,
-                      ),
-                  onOpenExam: () =>
-                      (onOpenExam ?? _defaultOpenExam)(innerContext),
-                );
-              },
+            home: _AppHomeHost(
+              controller: controller,
+              promptFirstLaunchLanguage: promptFirstLaunchLanguage,
+              topicsBuilder: topicsBuilder,
+              progressBuilder: progressBuilder,
+              onOpenPractice: onOpenPractice ?? _defaultOpenPractice,
+              onOpenExam: onOpenExam ?? _defaultOpenExam,
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _AppHomeHost extends StatefulWidget {
+  const _AppHomeHost({
+    required this.controller,
+    required this.promptFirstLaunchLanguage,
+    required this.topicsBuilder,
+    required this.progressBuilder,
+    required this.onOpenPractice,
+    required this.onOpenExam,
+  });
+
+  final AppController controller;
+  final bool promptFirstLaunchLanguage;
+  final WidgetBuilder? topicsBuilder;
+  final WidgetBuilder? progressBuilder;
+  final void Function(BuildContext context, PracticeLaunchRequest request)
+  onOpenPractice;
+  final void Function(BuildContext context) onOpenExam;
+
+  @override
+  State<_AppHomeHost> createState() => _AppHomeHostState();
+}
+
+class _AppHomeHostState extends State<_AppHomeHost> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.promptFirstLaunchLanguage &&
+        !widget.controller.hasChosenLanguage) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          FirstLaunchLanguageDialog.showIfNeeded(context, widget.controller);
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShell(
+      controller: widget.controller,
+      topicsBuilder:
+          widget.topicsBuilder ??
+          (_) => TopicsScreen(
+            controller: widget.controller,
+            onStartPractice: (req) => widget.onOpenPractice(context, req),
+          ),
+      progressBuilder:
+          widget.progressBuilder ??
+          (_) => ProgressScreen(
+            controller: widget.controller,
+            onStartPractice: (req) => widget.onOpenPractice(context, req),
+            onStartExam: () => widget.onOpenExam(context),
+          ),
+      onOpenPractice: (req) => widget.onOpenPractice(context, req),
+      onOpenExam: () => widget.onOpenExam(context),
     );
   }
 }

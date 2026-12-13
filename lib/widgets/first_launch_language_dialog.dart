@@ -8,16 +8,23 @@ class FirstLaunchLanguageDialog extends StatefulWidget {
 
   final AppController controller;
 
+  static bool _isShowing = false;
+
   static Future<void> showIfNeeded(
     BuildContext context,
     AppController controller,
   ) async {
-    if (controller.hasChosenLanguage) return;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => FirstLaunchLanguageDialog(controller: controller),
-    );
+    if (controller.hasChosenLanguage || _isShowing) return;
+    _isShowing = true;
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => FirstLaunchLanguageDialog(controller: controller),
+      );
+    } finally {
+      _isShowing = false;
+    }
   }
 
   @override
@@ -27,6 +34,7 @@ class FirstLaunchLanguageDialog extends StatefulWidget {
 
 class _FirstLaunchLanguageDialogState extends State<FirstLaunchLanguageDialog> {
   late AppLanguage _selected;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -105,14 +113,23 @@ class _FirstLaunchLanguageDialogState extends State<FirstLaunchLanguageDialog> {
                 const SizedBox(height: 24),
                 FilledButton(
                   key: const Key('first_launch_continue_btn'),
-                  onPressed: () async {
-                    await widget.controller.confirmFirstLaunchLanguage(
-                      _selected,
-                    );
-                    if (context.mounted) {
-                      Navigator.of(context).pop();
-                    }
-                  },
+                  onPressed: _submitting
+                      ? null
+                      : () async {
+                          setState(() => _submitting = true);
+                          try {
+                            await widget.controller.confirmFirstLaunchLanguage(
+                              _selected,
+                            );
+                            if (context.mounted) {
+                              Navigator.of(context).pop();
+                            }
+                          } catch (_) {
+                            if (mounted) {
+                              setState(() => _submitting = false);
+                            }
+                          }
+                        },
                   child: Text(s.welcomeContinue),
                 ),
               ],
