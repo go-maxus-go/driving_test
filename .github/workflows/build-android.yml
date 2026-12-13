@@ -54,10 +54,12 @@ jobs:
             printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/upload-keystore.jks
             CLEAN_ALIAS="$(printf '%s' "$KEY_ALIAS" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
             echo "ANDROID_KEYSTORE_FILE=upload-keystore.jks" >> "$GITHUB_ENV"
-            # Fail fast if keystore password or alias does not match
+            # Fail fast if keystore, password, or alias is invalid
             if ! keytool -list -keystore android/app/upload-keystore.jks -storepass:env KEYSTORE_PASSWORD -alias "$CLEAN_ALIAS" > /dev/null 2>&1; then
-              echo "::error::Keystore verification failed! Checking available aliases in keystore..."
-              keytool -list -keystore android/app/upload-keystore.jks -storepass:env KEYSTORE_PASSWORD | grep -E 'Alias name:|Keystore type:|Your keystore contains' || true
+              echo "::error::Keystore verification failed! Decoded keystore size: $(wc -c < android/app/upload-keystore.jks) bytes"
+              keytool -list -keystore android/app/upload-keystore.jks -storepass:env KEYSTORE_PASSWORD -alias "$CLEAN_ALIAS" 2>&1 || true
+              echo "--- Listing all entries in keystore ---"
+              keytool -list -keystore android/app/upload-keystore.jks -storepass:env KEYSTORE_PASSWORD 2>&1 | grep -E 'Alias name:|Keystore type:|Your keystore contains|keytool error:' || true
               exit 1
             fi
             echo "Verified release keystore and alias."
