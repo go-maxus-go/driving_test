@@ -301,4 +301,95 @@ void main() {
       );
     }
   });
+
+  test(
+    'trimTransparentPngMargins tightly crops indexed and RGBA sign PNGs and is a no-op when already tight',
+    () async {
+      // _buildGreenSignIndexedPng(includeTrns: true) has a 6x6 opaque sign
+      // (x=3..8, y=3..8) centered inside a 12x12 canvas with transparent margins
+      // on palette index 0 (wait: palette index 1 is opaque in our helper, so
+      // let's build a clean 12x12 indexed PNG where indices 0..1 are transparent).
+      final rgbaPadded = _buildGreenSignIndexedPng();
+      final rgbaClean = await sanitizeSignPngBackground(rgbaPadded);
+      // rgbaClean is 12x12 RGBA with transparent outer 3px border and 6x6 sign.
+      final trimmedRgba = await trimTransparentPngMargins(rgbaClean);
+      expect(identical(trimmedRgba, rgbaClean), isFalse);
+      final (rw, rh, rPixels) = _decodeRgbaPng(trimmedRgba);
+      expect(rw, 6);
+      expect(rh, 6);
+      // Top-left pixel of the cropped 6x6 sign is the opaque black sign border.
+      expect(rPixels.sublist(0, 4), [0, 0, 0, 255]);
+      // Running again is a zero-copy no-op.
+      expect(
+        identical(await trimTransparentPngMargins(trimmedRgba), trimmedRgba),
+        isTrue,
+      );
+
+      // Indexed PNG with tRNS (like original option-sign PNGs):
+      // Verify MediaCacheService trims both newly fetched and cached *_a1.png
+      // while leaving regular non-option PNGs untouched.
+      final store = InMemoryMediaStore();
+      final cache = MediaCacheService(
+        store: store,
+        fetcher: (_) async => rgbaClean,
+      );
+      addTearDown(cache.dispose);
+
+      final optionBytes = await cache.getOrDownloadImageBytes(
+        'assets/images/1_4_40-013_a1.png',
+      );
+      expect(optionBytes, isNotNull);
+      final (ow, oh, _) = _decodeRgbaPng(optionBytes!);
+      expect(ow, 6);
+      expect(oh, 6);
+
+      final regularBytes = await cache.getOrDownloadImageBytes(
+        'assets/images/1_4_40-013.png',
+      );
+      expect(regularBytes, isNotNull);
+      final (regW, regH, _) = _decodeRgbaPng(regularBytes!);
+      expect(regW, 12);
+      expect(regH, 12);
+
+      // Previously cached uncropped *_a2.png self-heals on disk on read.
+      const cachedOptPath = 'assets/images/1_4_40-013_a2.png';
+      final remoteUrl = cache.remoteUrlFor(cachedOptPath);
+      await store.writeBytes(cachedOptPath, remoteUrl, rgbaClean);
+
+      final healed = await cache.getOrDownloadImageBytes(cachedOptPath);
+      expect(healed, isNotNull);
+      final (hw, hh, _) = _decodeRgbaPng(healed!);
+      expect(hw, 6);
+      expect(hh, 6);
+    },
+  );
+
+  test(
+    'all 24 option-sign PNGs in assets/images have transparent backgrounds and tight bounds',
+    () {
+      final optionSignFiles =
+          Directory('assets/images')
+              .listSync()
+              .whereType<File>()
+              .where((f) => RegExp(r'_a[123]\.png$').hasMatch(f.path))
+              .toList()
+            ..sort((a, b) => a.path.compareTo(b.path));
+
+      expect(optionSignFiles.length, 24);
+      for (final file in optionSignFiles) {
+        final bytes = file.readAsBytesSync();
+        expect(
+          hasGreenSignBackgroundCandidate(bytes),
+          isFalse,
+          reason: '${file.path} has opaque green background',
+        );
+        final trimmed = trimTransparentPngMarginsSync(bytes);
+        expect(
+          identical(trimmed, bytes),
+          isTrue,
+          reason: '${file.path} still has untrimmed transparent margins',
+        );
+      }
+    },
+  );
 }

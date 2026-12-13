@@ -166,12 +166,7 @@ class AnswerOptionCard extends StatelessWidget {
                       key: Key('option_sign_surface_${option.letter}'),
                       width: 76,
                       height: 76,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.zero,
-                        border: Border.all(color: semantic.subtleBorder),
-                      ),
-                      padding: const EdgeInsets.all(4),
+                      color: Colors.transparent,
                       child: CachedAssetImage(
                         assetPath: option.imageAssetPath!,
                         mediaCache: mediaCache,

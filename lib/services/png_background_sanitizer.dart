@@ -560,3 +560,370 @@ Future<Uint8List> sanitizeSignPngBackground(Uint8List bytes) async {
     return bytes;
   }
 }
+
+class _ParsedTrimPng {
+  const _ParsedTrimPng({
+    required this.width,
+    required this.height,
+    required this.colorType,
+    required this.idat,
+    this.palette,
+    this.trns,
+  });
+
+  final int width;
+  final int height;
+  final int colorType;
+  final Uint8List idat;
+  final Uint8List? palette;
+  final Uint8List? trns;
+}
+
+_ParsedTrimPng? _parseTransparentPng(Uint8List bytes) {
+  if (!_hasPngSignature(bytes)) return null;
+
+  var pos = 8;
+  int? width;
+  int? height;
+  int? colorType;
+  Uint8List? palette;
+  Uint8List? trns;
+  final idatBuilder = BytesBuilder(copy: false);
+
+  while (pos + 12 <= bytes.length) {
+    final length = _readUint32BE(bytes, pos);
+    final typeOffset = pos + 4;
+    final dataStart = pos + 8;
+    final dataEnd = dataStart + length;
+    if (length < 0 || dataEnd + 4 > bytes.length) return null;
+
+    final t0 = bytes[typeOffset];
+    final t1 = bytes[typeOffset + 1];
+    final t2 = bytes[typeOffset + 2];
+    final t3 = bytes[typeOffset + 3];
+
+    if (t0 == 0x49 && t1 == 0x48 && t2 == 0x44 && t3 == 0x52) {
+      if (length != 13) return null;
+      width = _readUint32BE(bytes, dataStart);
+      height = _readUint32BE(bytes, dataStart + 4);
+      final bitDepth = bytes[dataStart + 8];
+      colorType = bytes[dataStart + 9];
+      final compression = bytes[dataStart + 10];
+      final filter = bytes[dataStart + 11];
+      final interlace = bytes[dataStart + 12];
+      if (width <= 0 ||
+          height <= 0 ||
+          bitDepth != 8 ||
+          (colorType != 3 && colorType != 6) ||
+          compression != 0 ||
+          filter != 0 ||
+          interlace != 0) {
+        return null;
+      }
+    } else if (t0 == 0x50 && t1 == 0x4C && t2 == 0x54 && t3 == 0x45) {
+      if (length == 0 || length % 3 != 0) return null;
+      palette = Uint8List.sublistView(bytes, dataStart, dataEnd);
+    } else if (t0 == 0x74 && t1 == 0x52 && t2 == 0x4E && t3 == 0x53) {
+      trns = Uint8List.sublistView(bytes, dataStart, dataEnd);
+    } else if (t0 == 0x49 && t1 == 0x44 && t2 == 0x41 && t3 == 0x54) {
+      idatBuilder.add(Uint8List.sublistView(bytes, dataStart, dataEnd));
+    } else if (t0 == 0x49 && t1 == 0x45 && t2 == 0x4E && t3 == 0x44) {
+      break;
+    }
+
+    pos = dataEnd + 4;
+  }
+
+  if (width == null || height == null || colorType == null) return null;
+  if (colorType == 3 && (palette == null || trns == null)) return null;
+
+  final idat = idatBuilder.takeBytes();
+  if (idat.isEmpty) return null;
+
+  return _ParsedTrimPng(
+    width: width,
+    height: height,
+    colorType: colorType,
+    idat: idat,
+    palette: palette,
+    trns: trns,
+  );
+}
+
+Uint8List? _unfilterPngRows(
+  List<int> decoded,
+  int width,
+  int height,
+  int bpp,
+) {
+  final stride = width * bpp;
+  if (decoded.length < height * (stride + 1)) return null;
+
+  final out = Uint8List(height * stride);
+  var srcIdx = 0;
+  for (var y = 0; y < height; y++) {
+    final filterType = decoded[srcIdx++];
+    final rowStart = y * stride;
+    final prevStart = (y - 1) * stride;
+    for (var i = 0; i < stride; i++) {
+      final rawVal = decoded[srcIdx++];
+      final a = i >= bpp ? out[rowStart + i - bpp] : 0;
+      final b = y > 0 ? out[prevStart + i] : 0;
+      final c = (y > 0 && i >= bpp) ? out[prevStart + i - bpp] : 0;
+      int recon;
+      switch (filterType) {
+        case 0:
+          recon = rawVal;
+          break;
+        case 1:
+          recon = (rawVal + a) & 0xff;
+          break;
+        case 2:
+          recon = (rawVal + b) & 0xff;
+          break;
+        case 3:
+          recon = (rawVal + ((a + b) >> 1)) & 0xff;
+          break;
+        case 4:
+          final p = a + b - c;
+          final pa = (p - a).abs();
+          final pb = (p - b).abs();
+          final pc = (p - c).abs();
+          final pr = pa <= pb && pa <= pc ? a : (pb <= pc ? b : c);
+          recon = (rawVal + pr) & 0xff;
+          break;
+        default:
+          return null;
+      }
+      out[rowStart + i] = recon;
+    }
+  }
+  return out;
+}
+
+Uint8List? _encodeIndexedPngSync(
+  int width,
+  int height,
+  Uint8List indices,
+  Uint8List palette,
+  Uint8List trns,
+) {
+  final raw = Uint8List(height * (width + 1));
+  for (var y = 0; y < height; y++) {
+    final dstRow = y * (width + 1);
+    final srcRow = y * width;
+    raw[dstRow] = 1; // Sub filter
+    raw[dstRow + 1] = indices[srcRow];
+    for (var x = 1; x < width; x++) {
+      raw[dstRow + 1 + x] = (indices[srcRow + x] - indices[srcRow + x - 1]) & 0xff;
+    }
+  }
+
+  final compressed = zlibEncodeBytes(raw);
+  if (compressed == null) return null;
+
+  final ihdr = Uint8List(13);
+  _writeUint32BE(ihdr, 0, width);
+  _writeUint32BE(ihdr, 4, height);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 3; // Indexed palette
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+
+  final builder = BytesBuilder(copy: false)
+    ..add(_pngSignature)
+    ..add(_buildPngChunk(const <int>[0x49, 0x48, 0x44, 0x52], ihdr))
+    ..add(_buildPngChunk(const <int>[0x50, 0x4C, 0x54, 0x45], palette))
+    ..add(_buildPngChunk(const <int>[0x74, 0x52, 0x4E, 0x53], trns))
+    ..add(_buildPngChunk(const <int>[0x49, 0x44, 0x41, 0x54], compressed))
+    ..add(_buildPngChunk(const <int>[0x49, 0x45, 0x4E, 0x44], const <int>[]));
+  return builder.takeBytes();
+}
+
+/// Synchronously crops fully transparent outer margins (`alpha == 0`) from an
+/// 8-bit indexed (`PLTE`+`tRNS`) or RGBA PNG so the image frame matches the
+/// sign's visible bounding box.
+///
+/// Returns the original [bytes] reference if no cropping is needed (already
+/// tightly bounded or unsupported format), or `null` if `zlib` is unavailable
+/// (signaling [trimTransparentPngMargins] to use the Web `dart:ui` fallback).
+Uint8List? trimTransparentPngMarginsSync(Uint8List bytes) {
+  final parsed = _parseTransparentPng(bytes);
+  if (parsed == null) return bytes;
+
+  final decoded = zlibDecodeBytes(parsed.idat);
+  if (decoded == null) return null;
+
+  final width = parsed.width;
+  final height = parsed.height;
+  final bpp = parsed.colorType == 3 ? 1 : 4;
+  final pixels = _unfilterPngRows(decoded, width, height, bpp);
+  if (pixels == null) return bytes;
+
+  var minX = width;
+  var minY = height;
+  var maxX = -1;
+  var maxY = -1;
+
+  if (parsed.colorType == 3) {
+    final trns = parsed.trns!;
+    for (var y = 0; y < height; y++) {
+      final rowOff = y * width;
+      for (var x = 0; x < width; x++) {
+        final idx = pixels[rowOff + x];
+        final alpha = idx < trns.length ? trns[idx] : 255;
+        if (alpha > 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+  } else {
+    for (var y = 0; y < height; y++) {
+      final rowOff = y * width * 4;
+      for (var x = 0; x < width; x++) {
+        if (pixels[rowOff + x * 4 + 3] > 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+  }
+
+  if (maxX < minX ||
+      (minX == 0 && minY == 0 && maxX == width - 1 && maxY == height - 1)) {
+    return bytes;
+  }
+
+  final newW = maxX - minX + 1;
+  final newH = maxY - minY + 1;
+
+  if (parsed.colorType == 3) {
+    final cropped = Uint8List(newW * newH);
+    for (var y = 0; y < newH; y++) {
+      final srcStart = (minY + y) * width + minX;
+      cropped.setRange(y * newW, (y + 1) * newW, pixels, srcStart);
+    }
+    return _encodeIndexedPngSync(
+          newW,
+          newH,
+          cropped,
+          parsed.palette!,
+          parsed.trns!,
+        ) ??
+        bytes;
+  } else {
+    final cropped = Uint8List(newW * newH * 4);
+    final srcStride = width * 4;
+    final dstStride = newW * 4;
+    for (var y = 0; y < newH; y++) {
+      final srcStart = (minY + y) * srcStride + minX * 4;
+      cropped.setRange(
+        y * dstStride,
+        (y + 1) * dstStride,
+        pixels,
+        srcStart,
+      );
+    }
+    return _encodeRgbaPngSync(newW, newH, cropped) ?? bytes;
+  }
+}
+
+/// Cross-platform transparent-margin trimmer for option-sign PNGs.
+///
+/// Uses [trimTransparentPngMarginsSync] on mobile/desktop and falls back to
+/// `dart:ui` decoding/encoding on Web. Returns the original [bytes] reference
+/// untouched when no trimming is needed.
+Future<Uint8List> trimTransparentPngMargins(Uint8List bytes) async {
+  try {
+    final syncResult = trimTransparentPngMarginsSync(bytes);
+    if (syncResult != null) return syncResult;
+  } catch (_) {
+    return bytes;
+  }
+
+  try {
+    final codec = await ui.instantiateImageCodec(bytes);
+    try {
+      final frame = await codec.getNextFrame();
+      final decodedImage = frame.image;
+      try {
+        final byteData = await decodedImage.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        if (byteData == null) return bytes;
+        final rgba = byteData.buffer.asUint8List();
+        final width = decodedImage.width;
+        final height = decodedImage.height;
+
+        var minX = width;
+        var minY = height;
+        var maxX = -1;
+        var maxY = -1;
+        for (var y = 0; y < height; y++) {
+          final rowOff = y * width * 4;
+          for (var x = 0; x < width; x++) {
+            if (rgba[rowOff + x * 4 + 3] > 0) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < minX ||
+            (minX == 0 &&
+                minY == 0 &&
+                maxX == width - 1 &&
+                maxY == height - 1)) {
+          return bytes;
+        }
+
+        final newW = maxX - minX + 1;
+        final newH = maxY - minY + 1;
+        final cropped = Uint8List(newW * newH * 4);
+        final srcStride = width * 4;
+        final dstStride = newW * 4;
+        for (var y = 0; y < newH; y++) {
+          final srcStart = (minY + y) * srcStride + minX * 4;
+          cropped.setRange(
+            y * dstStride,
+            (y + 1) * dstStride,
+            rgba,
+            srcStart,
+          );
+        }
+
+        final completer = Completer<ui.Image>();
+        ui.decodeImageFromPixels(
+          cropped,
+          newW,
+          newH,
+          ui.PixelFormat.rgba8888,
+          completer.complete,
+        );
+        final outImage = await completer.future;
+        try {
+          final pngData = await outImage.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
+          if (pngData == null) return bytes;
+          return pngData.buffer.asUint8List();
+        } finally {
+          outImage.dispose();
+        }
+      } finally {
+        decodedImage.dispose();
+      }
+    } finally {
+      codec.dispose();
+    }
+  } catch (_) {
+    return bytes;
+  }
+}

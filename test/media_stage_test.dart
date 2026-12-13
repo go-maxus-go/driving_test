@@ -436,6 +436,20 @@ void main() {
       expect(find.byType(Image), findsNWidgets(2));
       expect(cache.activeUrgentCount, 0);
 
+      // Option sign frame has transparent background, no border/padding,
+      // and the sign image fills the full 76x76 square frame.
+      final signSurfaceFinder = find.byKey(const Key('option_sign_surface_A'));
+      final signContainer = tester.widget<Container>(signSurfaceFinder);
+      expect(signContainer.color, Colors.transparent);
+      expect(signContainer.decoration, isNull);
+      expect(signContainer.padding, isNull);
+      final signSurfaceSize = tester.getSize(signSurfaceFinder);
+      final signImageSize = tester.getSize(
+        find.descendant(of: signSurfaceFinder, matching: find.byType(Image)),
+      );
+      expect(signSurfaceSize, const Size(76, 76));
+      expect(signImageSize, signSurfaceSize);
+
       // Now open an uncached video question -> shows video loading indicator
       // with urgent download priority, including inside fullscreen
       final videoQuestion = Question.fromJson({

@@ -93,12 +93,31 @@ class MediaCacheService extends ChangeNotifier {
     return stripped.startsWith('assets/') ? stripped : 'assets/$stripped';
   }
 
+  static final RegExp _optionSignAssetRegex = RegExp(
+    r'_a\d+\.png$',
+    caseSensitive: false,
+  );
+
   static bool _isImagePath(String path) {
     final lower = path.toLowerCase();
     return lower.endsWith('.png') ||
         lower.endsWith('.jpg') ||
         lower.endsWith('.jpeg') ||
         lower.endsWith('.webp');
+  }
+
+  static bool _isOptionSignImagePath(String path) =>
+      _optionSignAssetRegex.hasMatch(path);
+
+  Future<Uint8List> _sanitizeImageBytes(
+    String normalizedPath,
+    Uint8List rawBytes,
+  ) async {
+    var bytes = await sanitizeSignPngBackground(rawBytes);
+    if (_isOptionSignImagePath(normalizedPath)) {
+      bytes = await trimTransparentPngMargins(bytes);
+    }
+    return bytes;
   }
 
   String remoteUrlFor(String assetPath) {
@@ -269,7 +288,7 @@ class MediaCacheService extends ChangeNotifier {
     final remoteUrl = remoteUrlFor(normalized);
     final existingDisk = await store.readBytes(normalized, remoteUrl);
     if (existingDisk != null && existingDisk.isNotEmpty) {
-      final sanitized = await sanitizeSignPngBackground(existingDisk);
+      final sanitized = await _sanitizeImageBytes(normalized, existingDisk);
       if (_disposed) return null;
       if (!identical(sanitized, existingDisk)) {
         unawaited(
@@ -292,7 +311,7 @@ class MediaCacheService extends ChangeNotifier {
 
     final loaded = await store.readBytes(normalized, remoteUrl);
     if (loaded != null && loaded.isNotEmpty) {
-      final sanitized = await sanitizeSignPngBackground(loaded);
+      final sanitized = await _sanitizeImageBytes(normalized, loaded);
       if (_disposed) return null;
       if (!identical(sanitized, loaded)) {
         unawaited(
@@ -426,7 +445,7 @@ class MediaCacheService extends ChangeNotifier {
       final rawBytes = await _fetcher(Uri.parse(remoteUrl));
       if (_disposed || rawBytes.isEmpty) return false;
       final bytes = _isImagePath(normalizedPath)
-          ? await sanitizeSignPngBackground(rawBytes)
+          ? await _sanitizeImageBytes(normalizedPath, rawBytes)
           : rawBytes;
       if (_disposed || bytes.isEmpty) return false;
       await store.writeBytes(normalizedPath, remoteUrl, bytes);
