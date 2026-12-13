@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.driving_exam"
+    namespace = "io.github.gomaxusgo.driving_exam"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -18,8 +18,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.driving_exam"
+        applicationId = "io.github.gomaxusgo.driving_exam"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
