@@ -39,6 +39,10 @@ class AppStrings {
   String get navFormulas => isDe ? 'Formeln & Regeln' : 'Formulas & Rules';
   String get navSettings => isDe ? 'Einstellungen' : 'Settings';
   String get navAbout => isDe ? 'Über die App' : 'About App';
+  String get navDownloadApk =>
+      isDe ? 'Android-App (APK)' : 'Download Android App';
+  String get navDownloadApkSubtitle =>
+      isDe ? 'Neueste APK von GitHub' : 'Latest APK from GitHub';
 
   // First Launch Language Selector Modal
   String get welcomeLanguageTitle =>

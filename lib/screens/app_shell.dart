@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/external_link.dart';
 import '../state/app_controller.dart';
 import 'about_screen.dart';
 import 'formulas_screen.dart';
@@ -14,6 +16,8 @@ class AppShell extends StatefulWidget {
     this.onOpenExam,
     this.topicsBuilder,
     this.progressBuilder,
+    this.showApkDownloadLink = kIsWeb,
+    this.onOpenExternalUrl,
   });
 
   final AppController controller;
@@ -21,6 +25,8 @@ class AppShell extends StatefulWidget {
   final VoidCallback? onOpenExam;
   final WidgetBuilder? topicsBuilder;
   final WidgetBuilder? progressBuilder;
+  final bool showApkDownloadLink;
+  final ValueChanged<String>? onOpenExternalUrl;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -228,24 +234,53 @@ class _AppShellState extends State<AppShell> {
                     );
                   },
                 ),
-                ListTile(
-                  key: const Key('drawer_nav_about'),
-                  leading: const Icon(Icons.info_outline_rounded),
-                  title: Text(
-                    s.navAbout,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ListTile(
+                    key: const Key('drawer_nav_about'),
+                    leading: const Icon(Icons.info_outline_rounded),
+                    title: Text(
+                      s.navAbout,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              AboutScreen(controller: widget.controller),
+                        ),
+                      );
+                    },
                   ),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            AboutScreen(controller: widget.controller),
+                  if (widget.showApkDownloadLink) ...[
+                    const Divider(),
+                    ListTile(
+                      key: const Key('drawer_nav_download_apk'),
+                      leading: const Icon(Icons.android_rounded),
+                      title: Text(
+                        s.navDownloadApk,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                    );
-                  },
-                ),
-              ],
+                      subtitle: Text(
+                        s.navDownloadApkSubtitle,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      trailing: Icon(
+                        Icons.download_rounded,
+                        size: 20,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      onTap: () {
+                        (widget.onOpenExternalUrl ?? openExternalUrl)(
+                          kLatestApkDownloadUrl,
+                        );
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                  ],
+                ],
             ),
           ),
           body: SafeArea(child: body),

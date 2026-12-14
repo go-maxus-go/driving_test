@@ -6,6 +6,7 @@ import 'package:driving_exam/l10n/app_language.dart';
 import 'package:driving_exam/main.dart';
 import 'package:driving_exam/models/question.dart';
 import 'package:driving_exam/screens/about_screen.dart';
+import 'package:driving_exam/screens/app_shell.dart';
 import 'package:driving_exam/screens/formulas_screen.dart';
 import 'package:driving_exam/screens/home_screen.dart';
 import 'package:driving_exam/screens/settings_screen.dart';
@@ -101,6 +102,8 @@ void main() {
       expect(find.byKey(const Key('drawer_nav_formulas')), findsOneWidget);
       expect(find.byKey(const Key('drawer_nav_settings')), findsOneWidget);
       expect(find.byKey(const Key('drawer_nav_about')), findsOneWidget);
+      // APK download link is hidden on non-web platforms
+      expect(find.byKey(const Key('drawer_nav_download_apk')), findsNothing);
 
       // Open Formulas Screen as a dedicated screen from drawer
       await tester.tap(find.byKey(const Key('drawer_nav_formulas')));
@@ -249,6 +252,49 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text(controller.strings.appTitle), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'AppShell displays GitHub APK download link in burger menu only on web and opens latest release APK URL',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final controller = AppController(
+        catalog: _sampleRepo(count: 10),
+        storage: InMemoryProgressStorage(),
+      );
+      String? openedUrl;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: AppShell(
+            controller: controller,
+            showApkDownloadLink: true,
+            onOpenExternalUrl: (url) => openedUrl = url,
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('burger_menu_btn')));
+      await tester.pumpAndSettle();
+
+      final apkTile = find.byKey(const Key('drawer_nav_download_apk'));
+      expect(apkTile, findsOneWidget);
+      expect(find.text('Download Android App'), findsOneWidget);
+      expect(find.text('Latest APK from GitHub'), findsOneWidget);
+
+      await tester.tap(apkTile);
+      await tester.pumpAndSettle();
+
+      expect(
+        openedUrl,
+        'https://github.com/go-maxus-go/driving_test/releases/latest/download/driving-exam.apk',
+      );
+      expect(find.byKey(const Key('app_drawer')), findsNothing);
     },
   );
 
