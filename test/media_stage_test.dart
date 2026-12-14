@@ -72,6 +72,10 @@ class _FakeVideoPlayerController extends VideoPlayerController {
       isCompleted: true,
     );
   }
+
+  void simulateBuffering(bool buffering) {
+    value = value.copyWith(isBuffering: buffering);
+  }
 }
 
 void main() {
@@ -420,9 +424,31 @@ void main() {
       );
       await tester.pump();
 
-      // Both the uncached main image and sign option show loading indicators
-      expect(find.byKey(const Key('image_loading_indicator')), findsOneWidget);
-      expect(find.byKey(const Key('option_sign_loading_A')), findsOneWidget);
+      // Both the uncached main image and sign option show centered indeterminate circular loading indicators
+      final imgIndicatorFinder = find.byKey(const Key('image_loading_indicator'));
+      final signIndicatorFinder = find.byKey(const Key('option_sign_loading_A'));
+      expect(imgIndicatorFinder, findsOneWidget);
+      expect(signIndicatorFinder, findsOneWidget);
+      expect(
+        tester.widget<CircularProgressIndicator>(imgIndicatorFinder).value,
+        isNull,
+      );
+      expect(
+        tester.widget<CircularProgressIndicator>(signIndicatorFinder).value,
+        isNull,
+      );
+      final imgSurfaceCenter = tester.getCenter(
+        find.byKey(const Key('question_image_surface')),
+      );
+      final imgIndicatorCenter = tester.getCenter(imgIndicatorFinder);
+      expect(imgIndicatorCenter.dx, closeTo(imgSurfaceCenter.dx, 1.0));
+      expect(imgIndicatorCenter.dy, closeTo(imgSurfaceCenter.dy, 1.0));
+      final signSurfaceCenter = tester.getCenter(
+        find.byKey(const Key('option_sign_surface_A')),
+      );
+      final signIndicatorCenter = tester.getCenter(signIndicatorFinder);
+      expect(signIndicatorCenter.dx, closeTo(signSurfaceCenter.dx, 1.0));
+      expect(signIndicatorCenter.dy, closeTo(signSurfaceCenter.dy, 1.0));
       expect(cache.activeUrgentCount, greaterThanOrEqualTo(2));
 
       // Complete the downloads -> spinners disappear and MemoryImage widgets render
@@ -491,7 +517,20 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byKey(const Key('video_loading_indicator')), findsOneWidget);
+      final videoIndicatorFinder = find.byKey(
+        const Key('video_loading_indicator'),
+      );
+      expect(videoIndicatorFinder, findsOneWidget);
+      expect(
+        tester.widget<CircularProgressIndicator>(videoIndicatorFinder).value,
+        isNull,
+      );
+      final videoSurfaceCenter = tester.getCenter(
+        find.byKey(const Key('question_video_surface')),
+      );
+      final videoIndicatorCenter = tester.getCenter(videoIndicatorFinder);
+      expect(videoIndicatorCenter.dx, closeTo(videoSurfaceCenter.dx, 1.0));
+      expect(videoIndicatorCenter.dy, closeTo(videoSurfaceCenter.dy, 1.0));
       expect(createdVideoCtrl, isNull);
       expect(cache.activeUrgentCount, 1);
 
@@ -499,9 +538,15 @@ void main() {
       await tester.tap(find.byKey(const Key('video_fullscreen_btn')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
+      final fullscreenIndicatorFinder = find.byKey(
+        const Key('fullscreen_video_loading_indicator'),
+      );
+      expect(fullscreenIndicatorFinder, findsOneWidget);
       expect(
-        find.byKey(const Key('fullscreen_video_loading_indicator')),
-        findsOneWidget,
+        tester
+            .widget<CircularProgressIndicator>(fullscreenIndicatorFinder)
+            .value,
+        isNull,
       );
 
       // Finish downloading the video -> transitions automatically to playing VideoPlayer!
@@ -517,6 +562,20 @@ void main() {
       expect(createdVideoCtrl, isNotNull);
       expect(createdVideoCtrl!.playCalls, 1);
       expect(cache.activeUrgentCount, 0);
+
+      // If video buffers mid-playback, centered infinite circular indicator overlays it
+      createdVideoCtrl!.simulateBuffering(true);
+      await tester.pump();
+      expect(
+        find.byKey(const Key('fullscreen_video_loading_indicator')),
+        findsOneWidget,
+      );
+      createdVideoCtrl!.simulateBuffering(false);
+      await tester.pump();
+      expect(
+        find.byKey(const Key('fullscreen_video_loading_indicator')),
+        findsNothing,
+      );
     },
   );
 

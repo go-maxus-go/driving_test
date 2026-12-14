@@ -27,6 +27,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _selectedIndex = 0;
 
   @override
@@ -60,15 +61,27 @@ class _AppShellState extends State<AppShell> {
                 widget.onOpenExam?.call();
               },
               onResumeExam: () => widget.onOpenExam?.call(),
-              onOpenProgressTab: () => setState(() => _selectedIndex = 2),
             ),
             widget.topicsBuilder?.call(context) ?? const SizedBox.shrink(),
             widget.progressBuilder?.call(context) ?? const SizedBox.shrink(),
           ],
         );
 
-        return Scaffold(
-          appBar: AppBar(
+        return PopScope(
+          canPop: _selectedIndex == 0,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+              _scaffoldKey.currentState?.closeDrawer();
+              return;
+            }
+            if (_selectedIndex != 0) {
+              setState(() => _selectedIndex = 0);
+            }
+          },
+          child: Scaffold(
+            key: _scaffoldKey,
+            appBar: AppBar(
             leading: Builder(
               builder: (ctx) => IconButton(
                 key: const Key('burger_menu_btn'),
@@ -236,6 +249,7 @@ class _AppShellState extends State<AppShell> {
             ),
           ),
           body: SafeArea(child: body),
+          ),
         );
       },
     );

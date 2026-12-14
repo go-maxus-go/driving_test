@@ -190,6 +190,69 @@ void main() {
   );
 
   testWidgets(
+    'Back button from Topics or Progress returns to Main screen instead of closing app, and tapping Study Stats card stays on Main screen',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final controller = AppController(
+        catalog: _sampleRepo(count: 10),
+        storage: InMemoryProgressStorage(),
+      );
+
+      await tester.pumpWidget(
+        DrivingExamApp(
+          controller: controller,
+          promptFirstLaunchLanguage: false,
+        ),
+      );
+
+      // On Main screen initially
+      expect(find.text(controller.strings.appTitle), findsOneWidget);
+      expect(find.text('STUDY STATS'), findsOneWidget);
+
+      // Tapping Study Stats card does NOT navigate to Progress screen
+      await tester.tap(find.byKey(const Key('readiness_hero_card')));
+      await tester.pumpAndSettle();
+      expect(find.text(controller.strings.appTitle), findsOneWidget);
+      expect(find.text(controller.strings.navProgress), findsNothing);
+
+      // Navigate to Topics via drawer -> system back returns to Main screen
+      await tester.tap(find.byKey(const Key('burger_menu_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('drawer_nav_topics')));
+      await tester.pumpAndSettle();
+      expect(find.text(controller.strings.navTopics), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(controller.strings.appTitle), findsOneWidget);
+
+      // Navigate to Progress via drawer -> open drawer -> back closes drawer first,
+      // then second back returns to Main screen
+      await tester.tap(find.byKey(const Key('burger_menu_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('drawer_nav_progress')));
+      await tester.pumpAndSettle();
+      expect(find.text(controller.strings.navProgress), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('burger_menu_btn')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('app_drawer')), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('app_drawer')), findsNothing);
+      expect(find.text(controller.strings.navProgress), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(controller.strings.appTitle), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'SettingsScreen Make available offline downloads all images and videos with live progress',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(390, 844);

@@ -154,6 +154,50 @@ class MediaCacheService extends ChangeNotifier {
   bool isCached(String assetPath) =>
       _cachedPaths.contains(normalizeAssetPath(assetPath));
 
+  Future<bool> hasLocalCopy(String assetPath) async {
+    final normalized = normalizeAssetPath(assetPath);
+    if (normalized.isEmpty || _disposed) return false;
+    final remoteUrl = remoteUrlFor(normalized);
+    final present = await store.contains(normalized, remoteUrl);
+    if (_disposed) return false;
+    if (present) {
+      if (_cachedPaths.add(normalized)) {
+        notifyListeners();
+      }
+    } else {
+      _cachedPaths.remove(normalized);
+    }
+    return present;
+  }
+
+  Future<Uint8List?> readLocalImageBytes(String assetPath) async {
+    final normalized = normalizeAssetPath(assetPath);
+    if (normalized.isEmpty || _disposed) return null;
+
+    final mem = getMemoryCachedImageBytes(normalized);
+    if (mem != null) return mem;
+
+    final remoteUrl = remoteUrlFor(normalized);
+    final existingDisk = await store.readBytes(normalized, remoteUrl);
+    if (existingDisk != null && existingDisk.isNotEmpty) {
+      final sanitized = await _sanitizeImageBytes(normalized, existingDisk);
+      if (_disposed) return null;
+      if (!identical(sanitized, existingDisk)) {
+        unawaited(
+          store.writeBytes(normalized, remoteUrl, sanitized).catchError((_) {}),
+        );
+      }
+      _rememberImageBytes(normalized, sanitized);
+      if (_cachedPaths.add(normalized) && !_disposed) {
+        notifyListeners();
+      }
+      return sanitized;
+    }
+
+    _cachedPaths.remove(normalized);
+    return null;
+  }
+
   Uint8List? getMemoryCachedImageBytes(String assetPath) {
     final normalized = normalizeAssetPath(assetPath);
     final existing = _memoryImages.remove(normalized);

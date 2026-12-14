@@ -24,14 +24,12 @@ class HomeScreen extends StatelessWidget {
     required this.onStartPractice,
     required this.onStartNewExam,
     required this.onResumeExam,
-    required this.onOpenProgressTab,
   });
 
   final AppController controller;
   final ValueChanged<PracticeLaunchRequest> onStartPractice;
   final VoidCallback onStartNewExam;
   final VoidCallback onResumeExam;
-  final VoidCallback onOpenProgressTab;
 
   @override
   Widget build(BuildContext context) {
@@ -176,20 +174,19 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
             ],
-            _LearningProgressCard(
+            _StudyStatsCard(
               readinessPercent: readiness,
               stats: stats,
               strings: s,
-              onTap: onOpenProgressTab,
             ),
             const SizedBox(height: 14),
             _ActionModeCard(
               cardKey: const Key('smart_practice_cta'),
-              buttonKey: const Key('start_practice_button'),
               icon: Icons.play_arrow_rounded,
               title: s.smartPracticeTitle,
-              subtitle: s.smartPracticeSubtitle,
-              buttonLabel: s.startLabel,
+              subtitle: stats.totalAttempts > 0
+                  ? s.smartPracticeContinueSubtitle
+                  : s.smartPracticeSubtitle,
               onTap: () {
                 final queue = controller.buildSmartPracticeQueue();
                 onStartPractice(
@@ -204,11 +201,9 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 14),
             _ActionModeCard(
               cardKey: const Key('start_exam_simulation_card'),
-              buttonKey: const Key('begin_exam_button'),
               icon: Icons.timer_outlined,
               title: s.examSimulationTitle,
               subtitle: s.examSimulationSubtitle(lastExamSummary),
-              buttonLabel: s.beginLabel,
               onTap: onStartNewExam,
             ),
             const SizedBox(height: 22),
@@ -364,93 +359,83 @@ class _ResumeExamBanner extends StatelessWidget {
   }
 }
 
-class _LearningProgressCard extends StatelessWidget {
-  const _LearningProgressCard({
+class _StudyStatsCard extends StatelessWidget {
+  const _StudyStatsCard({
     required this.readinessPercent,
     required this.stats,
     required this.strings,
-    required this.onTap,
   });
 
   final int readinessPercent;
   final dynamic stats;
   final AppStrings strings;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
     return Card(
-      child: InkWell(
-        key: const Key('readiness_hero_card'),
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  SizedBox(
-                    width: 60,
-                    height: 60,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        CircularProgressIndicator(
-                          value: readinessPercent / 100.0,
-                          strokeWidth: 6.5,
-                          backgroundColor: scheme.surfaceContainerHighest,
+      key: const Key('readiness_hero_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 60,
+                  height: 60,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      CircularProgressIndicator(
+                        value: readinessPercent / 100.0,
+                        strokeWidth: 6.5,
+                        backgroundColor: scheme.surfaceContainerHighest,
+                      ),
+                      Text(
+                        '$readinessPercent%',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
                         ),
-                        Text(
-                          '$readinessPercent%',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          strings.examReadiness,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                            color: scheme.primary,
-                          ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        strings.examReadiness,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: scheme.primary,
                         ),
-                        const SizedBox(height: 6),
-                        CoverageLegendRow(stats: stats, strings: strings),
-                        const SizedBox(height: 4),
-                        Text(
-                          strings.ofTotalQuestions(stats.totalQuestions),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
-                          ),
+                      ),
+                      const SizedBox(height: 6),
+                      CoverageLegendRow(stats: stats, strings: strings),
+                      const SizedBox(height: 4),
+                      Text(
+                        strings.ofTotalQuestions(stats.totalQuestions),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              StackedCoverageBar(stats: stats, height: 8),
-            ],
-          ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            StackedCoverageBar(stats: stats, height: 8),
+          ],
         ),
       ),
     );
@@ -460,20 +445,16 @@ class _LearningProgressCard extends StatelessWidget {
 class _ActionModeCard extends StatelessWidget {
   const _ActionModeCard({
     required this.cardKey,
-    required this.buttonKey,
     required this.icon,
     required this.title,
     required this.subtitle,
-    required this.buttonLabel,
     required this.onTap,
   });
 
   final Key cardKey;
-  final Key buttonKey;
   final IconData icon;
   final String title;
   final String subtitle;
-  final String buttonLabel;
   final VoidCallback onTap;
 
   @override
@@ -492,10 +473,10 @@ class _ActionModeCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: scheme.secondaryContainer,
+                  color: scheme.primaryContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: scheme.onSecondaryContainer, size: 26),
+                child: Icon(icon, color: scheme.onPrimaryContainer, size: 26),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -520,11 +501,10 @@ class _ActionModeCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              FilledButton.tonal(
-                key: buttonKey,
-                onPressed: onTap,
-                child: Text(buttonLabel),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: scheme.onSurfaceVariant,
               ),
             ],
           ),

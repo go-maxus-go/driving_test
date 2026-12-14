@@ -197,6 +197,17 @@ class _QuestionMediaStageState extends State<QuestionMediaStage> {
       }
       if (!mounted || gen != _setupGeneration) return;
 
+      if (cache != null && !_videoLoading) {
+        final hasLocal = await cache.hasLocalCopy(assetPath);
+        if (!mounted || gen != _setupGeneration) return;
+        if (!hasLocal) {
+          setState(() {
+            _videoLoading = true;
+            _bumpRevision();
+          });
+        }
+      }
+
       VideoPlayerController? controller;
       if (widget.videoControllerBuilder != null) {
         if (cache != null) {
@@ -374,27 +385,20 @@ class _QuestionMediaStageState extends State<QuestionMediaStage> {
                       child: Center(
                         child: AspectRatio(
                           aspectRatio: 16 / 9,
-                          child: _videoReady && ctrl != null
-                              ? VideoPlayer(ctrl)
-                              : _videoLoading
-                              ? const Center(
-                                  child: SizedBox(
-                                    width: 34,
-                                    height: 34,
-                                    child: CircularProgressIndicator(
-                                      key: Key(
-                                        'fullscreen_video_loading_indicator',
-                                      ),
-                                      color: Colors.white,
-                                      strokeWidth: 2.8,
-                                    ),
-                                  ),
-                                )
-                              : (img != null
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (_videoReady && ctrl != null)
+                                VideoPlayer(ctrl)
+                              else if (!_videoLoading)
+                                (img != null
                                     ? CachedAssetImage(
                                         assetPath: img,
                                         mediaCache: cache,
                                         fit: BoxFit.contain,
+                                        indicatorSize: 40,
+                                        indicatorStrokeWidth: 3.2,
+                                        indicatorColor: Colors.white,
                                       )
                                     : const Center(
                                         child: Icon(
@@ -403,6 +407,25 @@ class _QuestionMediaStageState extends State<QuestionMediaStage> {
                                           size: 48,
                                         ),
                                       )),
+                              if (_videoLoading ||
+                                  (_videoReady &&
+                                      ctrl != null &&
+                                      ctrl.value.isBuffering))
+                                const Center(
+                                  child: SizedBox(
+                                    width: 40,
+                                    height: 40,
+                                    child: CircularProgressIndicator(
+                                      key: Key(
+                                        'fullscreen_video_loading_indicator',
+                                      ),
+                                      color: Colors.white,
+                                      strokeWidth: 3.2,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -493,32 +516,38 @@ class _QuestionMediaStageState extends State<QuestionMediaStage> {
                 children: [
                   if (_videoReady && _videoController != null)
                     VideoPlayer(_videoController!)
-                  else if (_videoLoading)
-                    const Center(
-                      child: SizedBox(
-                        width: 32,
-                        height: 32,
-                        child: CircularProgressIndicator(
-                          key: Key('video_loading_indicator'),
-                          color: Colors.white,
-                          strokeWidth: 2.8,
-                        ),
-                      ),
-                    )
-                  else if (q.primaryImageAsset != null)
+                  else if (!_videoLoading && q.primaryImageAsset != null)
                     CachedAssetImage(
                       assetPath: q.primaryImageAsset!,
                       mediaCache: cache,
                       fit: BoxFit.contain,
+                      indicatorSize: 36,
+                      indicatorStrokeWidth: 3.0,
+                      indicatorColor: Colors.white,
                       fallbackIcon: Icons.videocam_outlined,
                       fallbackIconSize: 42,
                     )
-                  else
+                  else if (!_videoLoading)
                     const Center(
                       child: Icon(
                         Icons.videocam_outlined,
                         color: Colors.white54,
                         size: 42,
+                      ),
+                    ),
+                  if (_videoLoading ||
+                      (_videoReady &&
+                          _videoController != null &&
+                          _videoController!.value.isBuffering))
+                    const Center(
+                      child: SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: CircularProgressIndicator(
+                          key: Key('video_loading_indicator'),
+                          color: Colors.white,
+                          strokeWidth: 3.0,
+                        ),
                       ),
                     ),
                   if (_videoError && q.primaryImageAsset != null)
@@ -704,6 +733,8 @@ class _StaticOrFreezeImageCard extends StatelessWidget {
                 assetPath: imageAssetPath,
                 mediaCache: mediaCache,
                 fit: BoxFit.contain,
+                indicatorSize: 36,
+                indicatorStrokeWidth: 3.0,
                 loadingKey: const Key('image_loading_indicator'),
               ),
             ),
@@ -845,13 +876,16 @@ void showImageZoomLightbox(
                               minHeight: 120,
                             ),
                             decoration: const BoxDecoration(
-                              color: Colors.white,
                               borderRadius: BorderRadius.zero,
                             ),
                             child: CachedAssetImage(
                               assetPath: imageAssetPath,
                               mediaCache: effectiveCache,
                               fit: BoxFit.contain,
+                              indicatorSize: 40,
+                              indicatorStrokeWidth: 3.2,
+                              indicatorColor: Colors.white,
+                              loadedBackgroundColor: Colors.white,
                               loadingKey: const Key(
                                 'lightbox_loading_indicator',
                               ),

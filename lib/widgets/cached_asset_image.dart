@@ -14,6 +14,9 @@ class CachedAssetImage extends StatefulWidget {
     this.fit = BoxFit.contain,
     this.loadingKey,
     this.indicatorSize = 28,
+    this.indicatorStrokeWidth = 3.0,
+    this.indicatorColor,
+    this.loadedBackgroundColor,
     this.fallbackIcon = Icons.image_outlined,
     this.fallbackIconSize = 40,
   });
@@ -23,6 +26,9 @@ class CachedAssetImage extends StatefulWidget {
   final BoxFit fit;
   final Key? loadingKey;
   final double indicatorSize;
+  final double indicatorStrokeWidth;
+  final Color? indicatorColor;
+  final Color? loadedBackgroundColor;
   final IconData fallbackIcon;
   final double fallbackIconSize;
 
@@ -34,6 +40,7 @@ class _CachedAssetImageState extends State<CachedAssetImage> {
   MediaCacheService? _subscribedCache;
   Uint8List? _bytes;
   bool _loading = false;
+  bool _loadFailed = false;
   int _loadGeneration = 0;
 
   MediaCacheService? _resolveCache(BuildContext context) =>
@@ -71,8 +78,8 @@ class _CachedAssetImageState extends State<CachedAssetImage> {
   void _onCacheUpdated() {
     final cache = _subscribedCache;
     if (cache == null || _bytes != null || _loading) return;
-    if (cache.isCached(widget.assetPath)) {
-      _startLoad();
+    if (cache.isCached(widget.assetPath) && mounted) {
+      setState(_startLoad);
     }
   }
 
@@ -82,6 +89,7 @@ class _CachedAssetImageState extends State<CachedAssetImage> {
     if (cache == null) {
       _bytes = null;
       _loading = false;
+      _loadFailed = false;
       return;
     }
 
@@ -89,30 +97,61 @@ class _CachedAssetImageState extends State<CachedAssetImage> {
     if (syncBytes != null) {
       _bytes = syncBytes;
       _loading = false;
+      _loadFailed = false;
       return;
     }
 
+    final locallyCached = cache.isCached(widget.assetPath);
     _bytes = null;
-    _loading = true;
+    _loading = !locallyCached;
+    _loadFailed = false;
 
     unawaited(
-      cache
-          .getOrDownloadImageBytes(widget.assetPath, highPriority: true)
-          .then((loaded) {
-            if (!mounted || gen != _loadGeneration) return;
-            setState(() {
-              _bytes = loaded;
-              _loading = false;
-            });
-          })
-          .catchError((_) {
-            if (!mounted || gen != _loadGeneration) return;
-            setState(() {
-              _bytes = null;
-              _loading = false;
-            });
-          }),
+      _loadAsync(cache: cache, gen: gen, tryLocalFirst: locallyCached),
     );
+  }
+
+  Future<void> _loadAsync({
+    required MediaCacheService cache,
+    required int gen,
+    required bool tryLocalFirst,
+  }) async {
+    try {
+      if (tryLocalFirst) {
+        final local = await cache.readLocalImageBytes(widget.assetPath);
+        if (!mounted || gen != _loadGeneration) return;
+        if (local != null) {
+          setState(() {
+            _bytes = local;
+            _loading = false;
+            _loadFailed = false;
+          });
+          return;
+        }
+        setState(() {
+          _loading = true;
+          _loadFailed = false;
+        });
+      }
+
+      final loaded = await cache.getOrDownloadImageBytes(
+        widget.assetPath,
+        highPriority: true,
+      );
+      if (!mounted || gen != _loadGeneration) return;
+      setState(() {
+        _bytes = loaded;
+        _loading = false;
+        _loadFailed = loaded == null;
+      });
+    } catch (_) {
+      if (!mounted || gen != _loadGeneration) return;
+      setState(() {
+        _bytes = null;
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   @override
@@ -139,7 +178,7 @@ class _CachedAssetImageState extends State<CachedAssetImage> {
     }
 
     if (_bytes != null) {
-      return Image.memory(
+      final image = Image.memory(
         _bytes!,
         fit: widget.fit,
         gaplessPlayback: true,
@@ -151,6 +190,10 @@ class _CachedAssetImageState extends State<CachedAssetImage> {
           ),
         ),
       );
+      if (widget.loadedBackgroundColor != null) {
+        return ColoredBox(color: widget.loadedBackgroundColor!, child: image);
+      }
+      return image;
     }
 
     if (_loading) {
@@ -160,18 +203,23 @@ class _CachedAssetImageState extends State<CachedAssetImage> {
           height: widget.indicatorSize,
           child: CircularProgressIndicator(
             key: widget.loadingKey ?? const Key('media_loading_indicator'),
-            strokeWidth: 2.6,
+            color: widget.indicatorColor,
+            strokeWidth: widget.indicatorStrokeWidth,
           ),
         ),
       );
     }
 
-    return Center(
-      child: Icon(
-        widget.fallbackIcon,
-        color: Colors.black38,
-        size: widget.fallbackIconSize,
-      ),
-    );
+    if (_loadFailed) {
+      return Center(
+        child: Icon(
+          widget.fallbackIcon,
+          color: Colors.black38,
+          size: widget.fallbackIconSize,
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
   }
 }

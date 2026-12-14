@@ -49,7 +49,7 @@ class AppStrings {
   String get welcomeContinue => isDe ? 'Weiter' : 'Continue';
 
   // Main Menu / Practice Screen
-  String get examReadiness => isDe ? 'FORTSCHRITT' : 'PROGRESS';
+  String get examReadiness => isDe ? 'LERNSTATISTIK' : 'STUDY STATS';
   String readinessStatus(int percent) {
     if (percent >= 85) {
       return isDe ? 'Prüfungsreif!' : 'Exam Ready!';
@@ -73,6 +73,9 @@ class AppStrings {
   String get smartPracticeSubtitle => isDe
       ? 'Mischung aus neuen Fragen und bisherigen Fehlern'
       : 'Mix of unseen questions and previous mistakes';
+  String get smartPracticeContinueSubtitle => isDe
+      ? 'Weiter üben • Neue Fragen & Fehler'
+      : 'Continue practicing • Unseen questions & mistakes';
   String get startLabel => isDe ? 'Starten' : 'Start';
   String get beginLabel => isDe ? 'Beginnen' : 'Begin';
   String get resumeExamBannerTitle => isDe

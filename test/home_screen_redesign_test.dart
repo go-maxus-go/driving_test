@@ -1,4 +1,5 @@
 import 'package:driving_exam/data/catalog_repository.dart';
+import 'package:driving_exam/models/answer_evaluation.dart';
 import 'package:driving_exam/models/question.dart';
 import 'package:driving_exam/screens/home_screen.dart';
 import 'package:driving_exam/services/progress_storage.dart';
@@ -87,7 +88,6 @@ void main() {
               onStartPractice: (req) => launchedRequest = req,
               onStartNewExam: () => examStarted = true,
               onResumeExam: () {},
-              onOpenProgressTab: () {},
             ),
           ),
         ),
@@ -122,19 +122,52 @@ void main() {
       );
       expect(practiceCard.color, equals(examCard.color));
 
-      // Exam card text omits "Max 10 error points"
+      // Exam card text omits "Max 10 error points" and has no "Begin" button
       expect(find.text('Exam Simulation'), findsOneWidget);
       expect(find.text('30 questions • 45 min'), findsOneWidget);
       expect(find.textContaining('Max 10 error points'), findsNothing);
+      expect(find.text('Begin'), findsNothing);
+      expect(find.byKey(const Key('begin_exam_button')), findsNothing);
 
-      // 2. Progress card header is simple 'PROGRESS'
-      expect(find.text('PROGRESS'), findsOneWidget);
+      // 2. Stats card header is 'STUDY STATS', not 'PROGRESS', and is non-navigable
+      expect(find.text('STUDY STATS'), findsOneWidget);
+      expect(find.text('PROGRESS'), findsNothing);
       expect(find.textContaining('Building Foundations'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('readiness_hero_card')),
+          matching: find.byType(InkWell),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('readiness_hero_card')),
+          matching: find.byIcon(Icons.chevron_right_rounded),
+        ),
+        findsNothing,
+      );
 
-      // 3. Practice button has title 'Practice' and simple description
+      // 3. Practice card has title 'Practice' without 'Start' button and clear clickable chevron
       expect(find.text('Practice'), findsOneWidget);
+      expect(find.text('Start'), findsNothing);
+      expect(find.byKey(const Key('start_practice_button')), findsNothing);
       expect(
         find.text('Mix of unseen questions and previous mistakes'),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('smart_practice_cta')),
+          matching: find.byIcon(Icons.chevron_right_rounded),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('start_exam_simulation_card')),
+          matching: find.byIcon(Icons.chevron_right_rounded),
+        ),
         findsOneWidget,
       );
 
@@ -205,16 +238,39 @@ void main() {
       expect(launchedRequest?.title, 'Sign Questions');
       expect(launchedRequest?.questionIds, equals(['1.4.40-001']));
 
-      // Tap exam card button
-      await tester.tap(find.byKey(const Key('begin_exam_button')));
+      // Tap exam card directly
+      await tester.tap(find.byKey(const Key('start_exam_simulation_card')));
       await tester.pump();
       expect(examStarted, isTrue);
 
-      // Tap practice button
+      // Tap practice card
       await tester.tap(find.byKey(const Key('smart_practice_cta')));
       await tester.pump();
       expect(launchedRequest, isNotNull);
       expect(launchedRequest!.title, 'Practice');
+
+      // After answering a question, Practice subtitle reflects continuing practice
+      await controller.recordPracticeAnswer(
+        question: controller.currentQuestions.first,
+        submission: const AnswerSubmission(selectedLetters: {'A'}),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: HomeScreen(
+              controller: controller,
+              onStartPractice: (req) => launchedRequest = req,
+              onStartNewExam: () => examStarted = true,
+              onResumeExam: () {},
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.text('Continue practicing • Unseen questions & mistakes'),
+        findsOneWidget,
+      );
     },
   );
 }
