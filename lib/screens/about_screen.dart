@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../state/app_controller.dart';
+import '../version.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key, required this.controller});
@@ -57,7 +58,8 @@ class AboutScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Version 1.0.0 • Class B (TÜV / DEKRA)',
+                    'Version $kAppVersion • Class B (TÜV / DEKRA)',
+                    key: const Key('about_app_version'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,

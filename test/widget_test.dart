@@ -15,6 +15,7 @@ import 'package:driving_exam/services/media_store.dart';
 import 'package:driving_exam/services/progress_storage.dart';
 import 'package:driving_exam/state/app_controller.dart';
 import 'package:driving_exam/theme/app_theme.dart';
+import 'package:driving_exam/version.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -102,6 +103,8 @@ void main() {
       expect(find.byKey(const Key('drawer_nav_formulas')), findsOneWidget);
       expect(find.byKey(const Key('drawer_nav_settings')), findsOneWidget);
       expect(find.byKey(const Key('drawer_nav_about')), findsOneWidget);
+      expect(find.byKey(const Key('drawer_app_version')), findsOneWidget);
+      expect(find.text('Version $kAppVersion'), findsOneWidget);
       // APK download link is hidden on non-web platforms
       expect(find.byKey(const Key('drawer_nav_download_apk')), findsNothing);
 
@@ -179,6 +182,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AboutScreen), findsOneWidget);
+      expect(find.byKey(const Key('about_app_version')), findsOneWidget);
+      expect(find.textContaining('Version $kAppVersion'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
 
@@ -285,7 +290,7 @@ void main() {
       final apkTile = find.byKey(const Key('drawer_nav_download_apk'));
       expect(apkTile, findsOneWidget);
       expect(find.text('Download Android App'), findsOneWidget);
-      expect(find.text('Latest APK from GitHub'), findsOneWidget);
+      expect(find.textContaining('GitHub'), findsNothing);
 
       await tester.tap(apkTile);
       await tester.pumpAndSettle();

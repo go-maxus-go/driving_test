@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/external_link.dart';
 import '../state/app_controller.dart';
+import '../version.dart';
 import 'about_screen.dart';
 import 'formulas_screen.dart';
 import 'home_screen.dart';
@@ -104,10 +105,13 @@ class _AppShellState extends State<AppShell> {
           ),
           drawer: Drawer(
             key: const Key('app_drawer'),
-            child: ListView(
-              padding: EdgeInsets.zero,
+            child: Column(
               children: [
-                DrawerHeader(
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      DrawerHeader(
                   margin: EdgeInsets.zero,
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   decoration: BoxDecoration(
@@ -260,13 +264,6 @@ class _AppShellState extends State<AppShell> {
                         s.navDownloadApk,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      subtitle: Text(
-                        s.navDownloadApkSubtitle,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
                       trailing: Icon(
                         Icons.download_rounded,
                         size: 20,
@@ -281,6 +278,27 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ],
                 ],
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Version $kAppVersion',
+                        key: const Key('drawer_app_version'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           body: SafeArea(child: body),
