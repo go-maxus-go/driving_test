@@ -182,7 +182,7 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 14),
             _ActionModeCard(
               cardKey: const Key('smart_practice_cta'),
-              icon: Icons.play_arrow_rounded,
+              icon: Icons.school_outlined,
               title: s.smartPracticeTitle,
               subtitle: stats.totalAttempts > 0
                   ? s.smartPracticeContinueSubtitle
